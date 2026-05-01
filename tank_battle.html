@@ -40,11 +40,17 @@
 
 <div class="canvas-wrap">
   <canvas id="canvas" width="880" height="440"></canvas>
+  <button id="pause-btn" style="display:none;">⏸</button>
+  <div id="pause-screen" style="display:none;">
+    <h2>ПАУЗА</h2>
+    <button id="resume-btn">▶ ПРОДОЛЖИТЬ</button>
+  </div>
   <div id="overlay">
     <h2 id="overlay-title">ТАНКОВЫЙ БОЙ</h2>
     <p id="overlay-sub">Два игрока на одной клавиатуре</p>
     <div class="mode-row">
       <button class="mode-opt active" id="mode-1v1">1 НА 1</button>
+      <button class="mode-opt" id="mode-1vbot">VS БОТ</button>
       <button class="mode-opt" id="mode-2v2">2 НА 2</button>
     </div>
     <div id="diff-section" style="display:none;flex-direction:column;align-items:center;">
@@ -64,13 +70,19 @@
 </div>
 
 <div id="controls">
-  <div class="ctrl">
+  <div class="ctrl" id="ctrl-p1-wasd">
     <b style="color:#4a90d9;">СИНИЙ — WASD + Q</b>
     <span>W / S — вперёд / назад</span>
     <span>A / D — поворот</span>
     <span>Q — выстрел</span>
   </div>
-  <div class="ctrl">
+  <div class="ctrl" id="ctrl-p1-arrows" style="display:none;">
+    <b style="color:#4a90d9;">ИГРОК — ↑↓←→ + ПРОБЕЛ</b>
+    <span>↑ / ↓ — вперёд / назад</span>
+    <span>← / → — поворот</span>
+    <span>ПРОБЕЛ — выстрел</span>
+  </div>
+  <div class="ctrl" id="ctrl-p2">
     <b style="color:#d94a4a;">КРАСНЫЙ — ↑↓←→ + /</b>
     <span>↑ / ↓ — вперёд / назад</span>
     <span>← / → — поворот</span>

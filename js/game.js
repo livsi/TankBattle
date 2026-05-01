@@ -6,7 +6,7 @@ let gameMode = '1v1';
 let teams = [[0],[1]];
 let aiDifficulty = 'normal';
 let score = [0, 0];
-let tanks, bullets, keys, running, raf;
+let tanks, bullets, keys, running, paused, raf;
 let camera = {x: 0, y: 0};
 let prizes, prizeTimer;
 
@@ -15,7 +15,7 @@ let prizes, prizeTimer;
 function reset() {
   cancelAnimationFrame(raf);
   score = [0, 0];
-  teams = gameMode === '1v1' ? [[0],[1]] : [[0,1],[2,3]];
+  teams = (gameMode === '1v1' || gameMode === '1vbot') ? [[0],[1]] : [[0,1],[2,3]];
   tanks = mkTanks();
   bullets = [];
   prizes = [];
@@ -29,13 +29,17 @@ function reset() {
 function update() {
   const [t1, t2] = tanks;
   if (t1.hp > 0) {
-    if (keys['KeyA']) t1.angle -= ROT;
-    if (keys['KeyD']) t1.angle += ROT;
-    if (keys['KeyW']) tryMove(t1,  Math.sin(t1.angle)*SPEED, -Math.cos(t1.angle)*SPEED);
-    if (keys['KeyS']) tryMove(t1, -Math.sin(t1.angle)*SPEED,  Math.cos(t1.angle)*SPEED);
+    const left  = gameMode === '1vbot' ? keys['ArrowLeft']  : keys['KeyA'];
+    const right = gameMode === '1vbot' ? keys['ArrowRight'] : keys['KeyD'];
+    const fwd   = gameMode === '1vbot' ? keys['ArrowUp']    : keys['KeyW'];
+    const back  = gameMode === '1vbot' ? keys['ArrowDown']  : keys['KeyS'];
+    if (left)  t1.angle -= ROT;
+    if (right) t1.angle += ROT;
+    if (fwd)   tryMove(t1,  Math.sin(t1.angle)*SPEED, -Math.cos(t1.angle)*SPEED);
+    if (back)  tryMove(t1, -Math.sin(t1.angle)*SPEED,  Math.cos(t1.angle)*SPEED);
     if (t1.reload > 0) t1.reload--;
   }
-  if (t2.hp > 0) {
+  if (t2.hp > 0 && gameMode !== '1vbot') {
     if (keys['ArrowLeft'])  t2.angle -= ROT;
     if (keys['ArrowRight']) t2.angle += ROT;
     if (keys['ArrowUp'])   tryMove(t2,  Math.sin(t2.angle)*SPEED, -Math.cos(t2.angle)*SPEED);
@@ -43,6 +47,7 @@ function update() {
     if (t2.reload > 0) t2.reload--;
   }
   if (gameMode === '2v2') { updateAI(tanks[2]); updateAI(tanks[3]); }
+  if (gameMode === '1vbot') { updateAI(tanks[1]); }
 
   for (const t of tanks) {
     if (t.hp <= 0 && t.spawnTimer > 0) {
@@ -108,21 +113,32 @@ function update() {
 
 function loop() {
   if (!running) return;
-  update();
-  updateCamera();
-  render();
-  updateHUD();
-  checkWin();
+  if (!paused) {
+    update();
+    updateCamera();
+    render();
+    updateHUD();
+    checkWin();
+  }
   raf = requestAnimationFrame(loop);
+}
+
+function setPaused(val) {
+  paused = val;
+  document.getElementById('pause-screen').style.display = val ? 'flex' : 'none';
+  document.getElementById('pause-btn').textContent = val ? '▶' : '⏸';
+  if (audioCtx) {
+    if (val) { audioCtx.suspend(); } else { audioCtx.resume(); }
+  }
 }
 
 // --- HUD ---
 
 function updateHUD() {
-  if (gameMode === '1v1') {
+  if (gameMode === '1v1' || gameMode === '1vbot') {
     const [t1, t2] = tanks;
     document.getElementById('label1').textContent = '▣ Синий';
-    document.getElementById('label2').textContent = '▣ Красный';
+    document.getElementById('label2').textContent = gameMode === '1vbot' ? '▣ Бот' : '▣ Красный';
     document.getElementById('hp1').style.width = Math.max(0, t1.hp) + '%';
     document.getElementById('hp1-val').textContent = Math.max(0, t1.hp) + ' HP';
     document.getElementById('hp2').style.width = Math.max(0, t2.hp) + '%';
@@ -145,12 +161,15 @@ function updateHUD() {
 function checkWin() {
   if (score[0] < KILL_LIMIT && score[1] < KILL_LIMIT) return;
   running = false;
+  paused = false;
+  document.getElementById('pause-btn').style.display = 'none';
+  document.getElementById('pause-screen').style.display = 'none';
   stopMusic();
   render();
   updateHUD();
   const winner = score[0] >= KILL_LIMIT
-    ? (gameMode === '2v2' ? '🔵 КОМАНДА А ПОБЕДИЛА' : '🔵 СИНИЙ ПОБЕЖДАЕТ')
-    : (gameMode === '2v2' ? '🔴 КОМАНДА Б ПОБЕДИЛА' : '🔴 КРАСНЫЙ ПОБЕЖДАЕТ');
+    ? (gameMode === '2v2' ? '🔵 КОМАНДА А ПОБЕДИЛА' : gameMode === '1vbot' ? '🔵 ИГРОК ПОБЕДИЛ' : '🔵 СИНИЙ ПОБЕЖДАЕТ')
+    : (gameMode === '2v2' ? '🔴 КОМАНДА Б ПОБЕДИЛА' : gameMode === '1vbot' ? '🤖 БОТ ПОБЕДИЛ' : '🔴 КРАСНЫЙ ПОБЕЖДАЕТ');
   document.getElementById('overlay-title').textContent = winner;
   document.getElementById('overlay-sub').textContent = 'Нажми, чтобы сыграть снова';
   document.getElementById('start-btn').textContent = '↻ СНОВА';
@@ -162,11 +181,18 @@ function checkWin() {
 function setMode(m) {
   gameMode = m;
   document.getElementById('mode-1v1').classList.toggle('active', m === '1v1');
+  document.getElementById('mode-1vbot').classList.toggle('active', m === '1vbot');
   document.getElementById('mode-2v2').classList.toggle('active', m === '2v2');
-  document.getElementById('overlay-sub').textContent = m === '1v1'
-    ? 'Два игрока на одной клавиатуре'
-    : 'Вы (WASD+Q / ↑↓←→+/) против двух ботов';
-  document.getElementById('diff-section').style.display = m === '2v2' ? 'flex' : 'none';
+  const subTexts = {
+    '1v1':   'Два игрока на одной клавиатуре',
+    '1vbot': 'Вы (WASD+Q) против бота',
+    '2v2':   'Вы (WASD+Q / ↑↓←→+/) против двух ботов',
+  };
+  document.getElementById('overlay-sub').textContent = subTexts[m];
+  document.getElementById('diff-section').style.display = (m === '2v2' || m === '1vbot') ? 'flex' : 'none';
+  document.getElementById('ctrl-p1-wasd').style.display   = m === '1vbot' ? 'none' : '';
+  document.getElementById('ctrl-p1-arrows').style.display = m === '1vbot' ? '' : 'none';
+  document.getElementById('ctrl-p2').style.display = m === '1vbot' ? 'none' : '';
   score = [0, 0];
 }
 
@@ -179,6 +205,13 @@ function setDiff(d) {
 
 // --- Event Listeners ---
 
+document.getElementById('pause-btn').addEventListener('click', () => {
+  if (!running) return;
+  setPaused(!paused);
+});
+
+document.getElementById('resume-btn').addEventListener('click', () => setPaused(false));
+
 document.getElementById('vol-slider').addEventListener('input', e => {
   if (masterGain) masterGain.gain.value = parseFloat(e.target.value);
 });
@@ -188,12 +221,16 @@ document.getElementById('diff-normal').addEventListener('click', () => setDiff('
 document.getElementById('diff-hard').addEventListener('click', () => setDiff('hard'));
 
 document.getElementById('mode-1v1').addEventListener('click', () => setMode('1v1'));
+document.getElementById('mode-1vbot').addEventListener('click', () => setMode('1vbot'));
 document.getElementById('mode-2v2').addEventListener('click', () => setMode('2v2'));
 
 document.getElementById('start-btn').addEventListener('click', () => {
   reset();
   overlay.style.display = 'none';
   running = true;
+  paused = false;
+  document.getElementById('pause-btn').style.display = 'block';
+  document.getElementById('pause-screen').style.display = 'none';
   initAudio();
   startMusic();
   loop();
@@ -201,8 +238,9 @@ document.getElementById('start-btn').addEventListener('click', () => {
 
 document.addEventListener('keydown', e => {
   keys[e.code] = true;
-  if (e.code === 'KeyQ' && running) shoot(tanks[0]);
-  if (e.code === 'Slash' && running) shoot(tanks[1]);
+  if (e.code === 'KeyQ' && running && gameMode !== '1vbot') shoot(tanks[0]);
+  if (e.code === 'Space' && running && gameMode === '1vbot') { shoot(tanks[0]); e.preventDefault(); }
+  if (e.code === 'Slash' && running && gameMode !== '1vbot') shoot(tanks[1]);
   if (e.code === 'Minus') setVolume(-0.1);
   if (e.code === 'Equal' || e.code === 'NumpadAdd') setVolume(+0.1);
   if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)) e.preventDefault();

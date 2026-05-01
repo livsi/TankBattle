@@ -8,7 +8,7 @@ function mkTanks() {
     reload:0, wallBullets:0, spawnTimer:0,
     startX:x, startY:y, startAngle:angle
   });
-  if (gameMode === '1v1') return [
+  if (gameMode === '1v1' || gameMode === '1vbot') return [
     mk(2.5,  2.5,  0,        '#4a90d9','#2563a8', 0),
     mk(77.5, 37.5, Math.PI,  '#d94a4a','#a82626', 1)
   ];
@@ -21,12 +21,21 @@ function mkTanks() {
 }
 
 function tryMove(t, dx, dy) {
-  const nx = t.x + dx, ny = t.y + dy;
-  if (nx < 0.5 || nx > COLS - 0.5 || ny < 0.5 || ny > ROWS - 0.5) return;
   const corners = [[-0.45,-0.45],[0.45,-0.45],[-0.45,0.45],[0.45,0.45]];
-  if (corners.some(([cx,cy]) => wallAt(Math.floor(nx+cx), Math.floor(ny+cy)))) return;
-  if (tanks.some(o => o !== t && o.hp > 0 && Math.hypot(nx - o.x, ny - o.y) < 0.9)) return;
-  t.x = nx; t.y = ny;
+  const blocked = (nx, ny) =>
+    nx < 0.5 || nx > COLS - 0.5 || ny < 0.5 || ny > ROWS - 0.5 ||
+    corners.some(([cx,cy]) => wallAt(Math.floor(nx+cx), Math.floor(ny+cy))) ||
+    tanks.some(o => o !== t && o.hp > 0 && Math.hypot(nx - o.x, ny - o.y) < 0.9);
+
+  const nx = t.x + dx, ny = t.y + dy;
+  if (!blocked(nx, ny)) { t.x = nx; t.y = ny; return; }
+
+  // соскальзывание: пробуем каждую ось отдельно
+  const nx2 = t.x + dx, ny2 = t.y;
+  if (!blocked(nx2, ny2)) { t.x = nx2; return; }
+
+  const nx3 = t.x, ny3 = t.y + dy;
+  if (!blocked(nx3, ny3)) { t.y = ny3; }
 }
 
 function shoot(t) {
