@@ -1,0 +1,954 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Танковый бой</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #0f0f0f;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    font-family: 'Courier New', monospace;
+    color: #eee;
+  }
+  h1 {
+    font-size: 28px;
+    font-weight: 700;
+    letter-spacing: 6px;
+    text-transform: uppercase;
+    margin-bottom: 16px;
+    color: #f5c518;
+    text-shadow: 0 0 20px rgba(245,197,24,0.4);
+  }
+  #hud {
+    display: flex;
+    gap: 40px;
+    margin-bottom: 14px;
+    align-items: center;
+  }
+  .hp-block { display: flex; flex-direction: column; align-items: center; gap: 5px; }
+  .hp-label { font-size: 12px; letter-spacing: 2px; text-transform: uppercase; }
+  .hp-bar-bg {
+    width: 130px; height: 10px;
+    background: #2a2a2a;
+    border-radius: 5px;
+    overflow: hidden;
+    border: 1px solid #444;
+  }
+  .hp-bar { height: 100%; border-radius: 5px; transition: width 0.1s; }
+  .hp-val { font-size: 11px; color: #888; }
+  #vs { font-size: 18px; color: #555; font-weight: 700; letter-spacing: 2px; }
+  .canvas-wrap { position: relative; }
+  #canvas {
+    display: block;
+    border: 2px solid #333;
+    border-radius: 4px;
+    box-shadow: 0 0 40px rgba(0,0,0,0.8);
+  }
+  #overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0,0,0,0.75);
+    border-radius: 4px;
+    backdrop-filter: blur(4px);
+  }
+  #overlay h2 { font-size: 26px; font-weight: 700; letter-spacing: 4px; margin-bottom: 8px; color: #f5c518; }
+  #overlay p { font-size: 13px; color: #888; margin-bottom: 20px; letter-spacing: 1px; }
+  #start-btn {
+    background: #f5c518;
+    color: #0f0f0f;
+    border: none;
+    border-radius: 4px;
+    padding: 10px 32px;
+    font-size: 14px;
+    font-family: 'Courier New', monospace;
+    font-weight: 700;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: transform 0.1s, box-shadow 0.1s;
+  }
+  #start-btn:hover { transform: scale(1.04); box-shadow: 0 0 20px rgba(245,197,24,0.4); }
+  #start-btn:active { transform: scale(0.97); }
+  .mode-row { display: flex; gap: 8px; margin-bottom: 16px; }
+  .mode-opt {
+    background: transparent;
+    color: #555;
+    border: 1px solid #444;
+    border-radius: 4px;
+    padding: 6px 18px;
+    font-size: 12px;
+    font-family: 'Courier New', monospace;
+    font-weight: 700;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .mode-opt.active { background: #222; color: #f5c518; border-color: #f5c518; }
+  .mode-opt:hover:not(.active) { color: #888; border-color: #666; }
+  .section-label { font-size: 10px; color: #444; letter-spacing: 2px; margin-bottom: 4px; margin-top: 6px; }
+  #controls {
+    display: flex;
+    gap: 48px;
+    margin-top: 16px;
+    font-size: 11px;
+    color: #555;
+    letter-spacing: 1px;
+  }
+  .ctrl { display: flex; flex-direction: column; gap: 3px; }
+  .ctrl b { font-size: 12px; letter-spacing: 2px; margin-bottom: 4px; }
+  .score-area {
+    display: flex;
+    gap: 60px;
+    margin-bottom: 10px;
+    font-size: 13px;
+    letter-spacing: 2px;
+    color: #555;
+  }
+  .score-num { font-size: 22px; font-weight: 700; }
+  #audio-ctrl {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 10px;
+    font-size: 14px;
+    color: #555;
+  }
+  #vol-slider {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 120px;
+    height: 4px;
+    border-radius: 2px;
+    background: #333;
+    outline: none;
+    accent-color: #f5c518;
+    cursor: pointer;
+  }
+  #vol-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: #f5c518;
+    cursor: pointer;
+  }
+</style>
+</head>
+<body>
+
+<h1>⚔ Танковый бой</h1>
+
+<div class="score-area">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:4px;color:#4a90d9;">
+    <div class="score-num" id="score1">0</div>
+    <div>СИНИЙ</div>
+  </div>
+  <div style="display:flex;flex-direction:column;align-items:center;gap:4px;color:#555;">
+    <div style="font-size:13px;margin-top:6px;">СЧЁТ</div>
+  </div>
+  <div style="display:flex;flex-direction:column;align-items:center;gap:4px;color:#d94a4a;">
+    <div class="score-num" id="score2">0</div>
+    <div>КРАСНЫЙ</div>
+  </div>
+</div>
+
+<div id="hud">
+  <div class="hp-block">
+    <div class="hp-label" style="color:#4a90d9;" id="label1">▣ Синий</div>
+    <div class="hp-bar-bg"><div class="hp-bar" id="hp1" style="width:100%;background:#4a90d9;"></div></div>
+    <div class="hp-val" id="hp1-val">100 HP</div>
+  </div>
+  <div id="vs">VS</div>
+  <div class="hp-block">
+    <div class="hp-label" style="color:#d94a4a;" id="label2">▣ Красный</div>
+    <div class="hp-bar-bg"><div class="hp-bar" id="hp2" style="width:100%;background:#d94a4a;"></div></div>
+    <div class="hp-val" id="hp2-val">100 HP</div>
+  </div>
+</div>
+
+<div class="canvas-wrap">
+  <canvas id="canvas" width="880" height="440"></canvas>
+  <div id="overlay">
+    <h2 id="overlay-title">ТАНКОВЫЙ БОЙ</h2>
+    <p id="overlay-sub">Два игрока на одной клавиатуре</p>
+    <div class="mode-row">
+      <button class="mode-opt active" id="mode-1v1">1 НА 1</button>
+      <button class="mode-opt" id="mode-2v2">2 НА 2</button>
+    </div>
+    <div id="diff-section" style="display:none;flex-direction:column;align-items:center;">
+      <div class="section-label">СЛОЖНОСТЬ БОТОВ</div>
+      <div class="mode-row">
+        <button class="mode-opt" id="diff-easy">ЛЕГКО</button>
+        <button class="mode-opt active" id="diff-normal">НОРМАЛЬНО</button>
+        <button class="mode-opt" id="diff-hard">СЛОЖНО</button>
+      </div>
+    </div>
+    <button id="start-btn">▶ НАЧАТЬ</button>
+  </div>
+</div>
+
+<div id="audio-ctrl">
+  🔈 <input type="range" id="vol-slider" min="0" max="1" step="0.02" value="0.45"> 🔊
+</div>
+
+<div id="controls">
+  <div class="ctrl">
+    <b style="color:#4a90d9;">СИНИЙ — WASD + Q</b>
+    <span>W / S — вперёд / назад</span>
+    <span>A / D — поворот</span>
+    <span>Q — выстрел</span>
+  </div>
+  <div class="ctrl">
+    <b style="color:#d94a4a;">КРАСНЫЙ — ↑↓←→ + /</b>
+    <span>↑ / ↓ — вперёд / назад</span>
+    <span>← / → — поворот</span>
+    <span>/ — выстрел</span>
+  </div>
+</div>
+
+<script>
+// --- Audio Engine ---
+let audioCtx = null, masterGain = null, musicGain = null, sfxGain = null;
+let musicTimer = null, musicNextTime = 0;
+let currentMelodyIdx = 3, currentPatternIdx = 0, patternPlayCount = 0;
+
+// 4 мелодии, у каждой два раздела A и B
+const MELODIES = [
+  { // 0: Марш — C major, средний темп
+    scale: [262,294,330,349,392,440,494,523],
+    dur: 0.13,
+    patterns: [
+      [0,2,4,2,5,4,2,0, 4,5,6,5,4,2,0,2],
+      [4,5,6,5,4,3,2,3, 6,5,4,3,2,1,0,2],
+    ]
+  },
+  { // 1: Напряжение — A minor, быстрый
+    scale: [220,247,262,294,330,349,392,440],
+    dur: 0.105,
+    patterns: [
+      [0,2,3,5,4,3,2,0, 3,5,7,5,3,2,0,2],
+      [7,5,3,5,7,6,5,3, 5,3,2,0,2,3,5,3],
+    ]
+  },
+  { // 2: Тяжёлый — D minor, медленный
+    scale: [147,165,175,196,220,233,262,294],
+    dur: 0.16,
+    patterns: [
+      [0,0,2,3,2,0,3,2, 0,3,5,3,2,0,2,0],
+      [3,5,6,5,3,2,3,5, 7,6,5,3,5,6,5,3],
+    ]
+  },
+  { // 3: Бодрый — G major, живой
+    scale: [196,220,247,261,294,330,370,392],
+    dur: 0.10,
+    patterns: [
+      [4,5,6,7,6,5,4,2, 0,2,4,5,4,2,0,2],
+      [2,4,5,4,2,0,2,4, 5,7,6,5,4,2,4,2],
+    ]
+  }
+];
+
+function initAudio() {
+  if (audioCtx) { audioCtx.resume(); return; }
+  audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  masterGain = audioCtx.createGain();
+  masterGain.gain.value = parseFloat(document.getElementById('vol-slider').value);
+  masterGain.connect(audioCtx.destination);
+  musicGain = audioCtx.createGain();
+  musicGain.gain.value = 0.18;
+  musicGain.connect(masterGain);
+  sfxGain = audioCtx.createGain();
+  sfxGain.gain.value = 0.6;
+  sfxGain.connect(masterGain);
+}
+
+function scheduleMusic(startTime) {
+  const mel = MELODIES[currentMelodyIdx];
+  const pat = mel.patterns[currentPatternIdx];
+  const dur = mel.dur;
+  const barDur = dur * pat.length;
+
+  for (let i = 0; i < pat.length; i++) {
+    const t = startTime + i * dur;
+    const freq = mel.scale[pat[i]];
+
+    // Основная мелодия
+    const osc = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    osc.connect(g); g.connect(musicGain);
+    osc.type = 'square';
+    osc.frequency.value = freq;
+    g.gain.setValueAtTime(0.28, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur * 0.72);
+    osc.start(t); osc.stop(t + dur);
+
+    // Бас на каждый 4-й удар
+    if (i % 4 === 0) {
+      const bass = audioCtx.createOscillator();
+      const bg = audioCtx.createGain();
+      bass.connect(bg); bg.connect(musicGain);
+      bass.type = 'triangle';
+      bass.frequency.value = freq / 2;
+      bg.gain.setValueAtTime(0.38, t);
+      bg.gain.exponentialRampToValueAtTime(0.001, t + dur * 1.9);
+      bass.start(t); bass.stop(t + dur * 2);
+    }
+
+    // Акцент на стыке паттернов (последняя нота)
+    if (i === pat.length - 1) {
+      const acc = audioCtx.createOscillator();
+      const ag = audioCtx.createGain();
+      acc.connect(ag); ag.connect(musicGain);
+      acc.type = 'sawtooth';
+      acc.frequency.value = mel.scale[pat[0]] * 2;
+      ag.gain.setValueAtTime(0.09, t);
+      ag.gain.exponentialRampToValueAtTime(0.001, t + dur * 0.4);
+      acc.start(t); acc.stop(t + dur * 0.5);
+    }
+  }
+
+  // Переход к следующей секции после двух проигрываний
+  patternPlayCount++;
+  if (patternPlayCount >= 2) {
+    patternPlayCount = 0;
+    currentPatternIdx = (currentPatternIdx + 1) % mel.patterns.length;
+  }
+
+  musicNextTime = startTime + barDur;
+  musicTimer = setTimeout(() => scheduleMusic(musicNextTime), (barDur - 0.1) * 1000);
+}
+
+function startMusic() {
+  stopMusic();
+  currentMelodyIdx = (currentMelodyIdx + 1) % MELODIES.length;
+  currentPatternIdx = 0;
+  patternPlayCount = 0;
+  scheduleMusic(audioCtx.currentTime + 0.05);
+}
+
+function stopMusic() {
+  clearTimeout(musicTimer);
+  musicTimer = null;
+}
+
+function setVolume(delta) {
+  const slider = document.getElementById('vol-slider');
+  const v = Math.max(0, Math.min(1, parseFloat(slider.value) + delta));
+  slider.value = v;
+  if (masterGain) masterGain.gain.value = v;
+}
+
+function playShoot() {
+  if (!audioCtx) return;
+  const osc = audioCtx.createOscillator();
+  const g = audioCtx.createGain();
+  osc.connect(g); g.connect(sfxGain);
+  osc.type = 'square';
+  const now = audioCtx.currentTime;
+  osc.frequency.setValueAtTime(900, now);
+  osc.frequency.exponentialRampToValueAtTime(180, now + 0.08);
+  g.gain.setValueAtTime(0.4, now);
+  g.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+  osc.start(now); osc.stop(now + 0.1);
+}
+
+function playHit() {
+  if (!audioCtx) return;
+  const now = audioCtx.currentTime;
+
+  // Noise burst
+  const bufSize = audioCtx.sampleRate * 0.25;
+  const buf = audioCtx.createBuffer(1, bufSize, audioCtx.sampleRate);
+  const data = buf.getChannelData(0);
+  for (let i = 0; i < bufSize; i++) data[i] = Math.random() * 2 - 1;
+  const noise = audioCtx.createBufferSource();
+  noise.buffer = buf;
+  const ng = audioCtx.createGain();
+  noise.connect(ng); ng.connect(sfxGain);
+  ng.gain.setValueAtTime(0.6, now);
+  ng.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+  noise.start(now); noise.stop(now + 0.26);
+
+  // Low thud
+  const osc = audioCtx.createOscillator();
+  const og = audioCtx.createGain();
+  osc.connect(og); og.connect(sfxGain);
+  osc.type = 'sine';
+  osc.frequency.setValueAtTime(80, now);
+  osc.frequency.exponentialRampToValueAtTime(30, now + 0.2);
+  og.gain.setValueAtTime(0.9, now);
+  og.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+  osc.start(now); osc.stop(now + 0.23);
+}
+
+function playPickup() {
+  if (!audioCtx) return;
+  const now = audioCtx.currentTime;
+  [523, 659, 784].forEach((freq, i) => {
+    const osc = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    osc.connect(g); g.connect(sfxGain);
+    osc.type = 'square';
+    osc.frequency.value = freq;
+    const t = now + i * 0.06;
+    g.gain.setValueAtTime(0.2, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
+    osc.start(t); osc.stop(t + 0.1);
+  });
+}
+
+function playShieldBlock() {
+  if (!audioCtx) return;
+  const osc = audioCtx.createOscillator();
+  const g = audioCtx.createGain();
+  osc.connect(g); g.connect(sfxGain);
+  osc.type = 'sine';
+  const now = audioCtx.currentTime;
+  osc.frequency.setValueAtTime(1400, now);
+  osc.frequency.exponentialRampToValueAtTime(700, now + 0.12);
+  g.gain.setValueAtTime(0.35, now);
+  g.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+  osc.start(now); osc.stop(now + 0.16);
+}
+
+document.getElementById('vol-slider').addEventListener('input', e => {
+  if (masterGain) masterGain.gain.value = parseFloat(e.target.value);
+});
+// --- End Audio Engine ---
+
+const CELL = 11, COLS = 80, ROWS = 40;
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+const overlay = document.getElementById('overlay');
+const SPEED = 0.07, ROT = 0.055, BSPEED = 0.2, RELOAD = 28, DMG = 25;
+
+let gameMode = '1v1';
+let teams = [[0],[1]];
+let aiDifficulty = 'normal';
+const DIFF = {
+    easy:   { aimSpread: 0.99, rotMult: 0.25, speedMult: 0.50, shootThresh: 0.04 },
+  // easy:   { aimSpread: 0.75, rotMult: 0.55, speedMult: 0.70, shootThresh: 0.07 },
+  normal: { aimSpread: 0.40, rotMult: 1.00, speedMult: 1.00, shootThresh: 0.10 },
+  hard:   { aimSpread: 0.12, rotMult: 1.35, speedMult: 1.25, shootThresh: 0.15 },
+};
+let score = [0, 0];
+let tanks, bullets, keys, running, raf;
+let camera = {x: 0, y: 0};
+let prizes, prizeTimer;
+
+function sameTeam(a, b) {
+  return teams.some(team => team.includes(a) && team.includes(b));
+}
+
+function updateCamera() {
+  const mx = (tanks[0].x + tanks[1].x) / 2 * CELL;
+  const my = (tanks[0].y + tanks[1].y) / 2 * CELL;
+  camera.x = Math.max(0, Math.min(mx - canvas.width / 2, COLS * CELL - canvas.width));
+  camera.y = Math.max(0, Math.min(my - canvas.height / 2, ROWS * CELL - canvas.height));
+}
+
+function buildWalls() {
+  const w = [];
+  const b = (c, r) => w.push([c,r],[c+1,r],[c,r+1],[c+1,r+1]);
+  b(5,5); b(73,5); b(5,33); b(73,33);
+  b(20,5); b(38,5); b(58,5);
+  b(20,33); b(38,33); b(58,33);
+  b(5,18); b(73,18);
+  [15,28,38,50,63].forEach(c => { b(c,10); b(c,18); b(c,28); });
+  b(28,14); b(50,14); b(28,24); b(50,24);
+  return w;
+}
+let WALLS = buildWalls();
+
+function wallAt(c, r) {
+  return WALLS.some(([wc, wr]) => wc === c && wr === r);
+}
+
+function mkTanks() {
+  const mk = (x, y, angle, color, dark, id) => ({
+    x, y, angle, hp:100, maxhp:100, color, dark, id,
+    reload:0, wallBullets:0, spawnTimer:0,
+    startX:x, startY:y, startAngle:angle
+  });
+  if (gameMode === '1v1') return [
+    mk(2.5,  2.5,  0,        '#4a90d9','#2563a8', 0),
+    mk(77.5, 37.5, Math.PI,  '#d94a4a','#a82626', 1)
+  ];
+  return [
+    mk(2.5,  3.5,  0,        '#4a90d9','#2563a8', 0),
+    mk(2.5,  8.5,  0,        '#4ad980','#166534', 1),
+    mk(77.5, 36.5, Math.PI,  '#d94a4a','#a82626', 2),
+    mk(77.5, 31.5, Math.PI,  '#e8843a','#92400e', 3)
+  ];
+}
+
+function reset() {
+  cancelAnimationFrame(raf);
+  score = [0, 0];
+  teams = gameMode === '1v1' ? [[0],[1]] : [[0,1],[2,3]];
+  tanks = mkTanks();
+  bullets = [];
+  prizes = [];
+  prizeTimer = 0;
+  keys = {};
+  camera = {x: 0, y: 0};
+  WALLS = buildWalls();
+  updateHUD();
+}
+
+function tryMove(t, dx, dy) {
+  const nx = t.x + dx, ny = t.y + dy;
+  if (nx < 0.5 || nx > COLS - 0.5 || ny < 0.5 || ny > ROWS - 0.5) return;
+  const corners = [[-0.45,-0.45],[0.45,-0.45],[-0.45,0.45],[0.45,0.45]];
+  if (corners.some(([cx,cy]) => wallAt(Math.floor(nx+cx), Math.floor(ny+cy)))) return;
+  if (tanks.some(o => o !== t && o.hp > 0 && Math.hypot(nx - o.x, ny - o.y) < 0.9)) return;
+  t.x = nx; t.y = ny;
+}
+
+function shoot(t) {
+  if (t.reload > 0 || t.hp <= 0) return;
+  const wb = t.wallBullets > 0;
+  if (wb) t.wallBullets--;
+  bullets.push({
+    x: t.x, y: t.y, angle: t.angle,
+    color: wb ? '#fb923c' : t.color,
+    owner: t.id,
+    life: wb ? 130 : 450,
+    wallBust: wb
+  });
+  t.reload = RELOAD;
+  playShoot();
+}
+
+function update() {
+  const [t1, t2] = tanks;
+  if (t1.hp > 0) {
+    if (keys['KeyA']) t1.angle -= ROT;
+    if (keys['KeyD']) t1.angle += ROT;
+    if (keys['KeyW']) tryMove(t1,  Math.sin(t1.angle)*SPEED, -Math.cos(t1.angle)*SPEED);
+    if (keys['KeyS']) tryMove(t1, -Math.sin(t1.angle)*SPEED,  Math.cos(t1.angle)*SPEED);
+    if (t1.reload > 0) t1.reload--;
+  }
+  if (t2.hp > 0) {
+    if (keys['ArrowLeft'])  t2.angle -= ROT;
+    if (keys['ArrowRight']) t2.angle += ROT;
+    if (keys['ArrowUp'])   tryMove(t2,  Math.sin(t2.angle)*SPEED, -Math.cos(t2.angle)*SPEED);
+    if (keys['ArrowDown']) tryMove(t2, -Math.sin(t2.angle)*SPEED,  Math.cos(t2.angle)*SPEED);
+    if (t2.reload > 0) t2.reload--;
+  }
+  if (gameMode === '2v2') { updateAI(tanks[2]); updateAI(tanks[3]); }
+
+  for (const t of tanks) {
+    if (t.hp <= 0 && t.spawnTimer > 0) {
+      t.spawnTimer--;
+      if (t.spawnTimer === 0) {
+        t.hp = t.maxhp;
+        t.x = t.startX; t.y = t.startY; t.angle = t.startAngle;
+        t.reload = 0;
+      }
+    }
+  }
+
+  bullets = bullets.filter(b => {
+    b.x += Math.sin(b.angle) * BSPEED;
+    b.y -= Math.cos(b.angle) * BSPEED;
+    b.life--;
+    if (b.life <= 0) return false;
+    if (b.x < 0 || b.x > COLS || b.y < 0 || b.y > ROWS) return false;
+    const wc = Math.floor(b.x), wr = Math.floor(b.y);
+    if (wallAt(wc, wr)) {
+      if (b.wallBust) {
+        const idx = WALLS.findIndex(([c,r]) => c === wc && r === wr);
+        if (idx !== -1) WALLS.splice(idx, 1);
+      }
+      return false;
+    }
+    for (const t of tanks) {
+      if (sameTeam(t.id, b.owner) || t.hp <= 0) continue;
+      if (Math.hypot(b.x - t.x, b.y - t.y) < 0.65) {
+        t.hp = Math.max(0, t.hp - DMG);
+        playHit();
+        if (t.hp <= 0 && t.spawnTimer === 0) {
+          t.spawnTimer = 600;
+          t.wallBullets = 0;
+          const killedTeam = teams.findIndex(tm => tm.includes(t.id));
+          const shooterTeam = teams.findIndex(tm => tm.includes(b.owner));
+          if (killedTeam !== shooterTeam) score[shooterTeam]++;
+        }
+        return false;
+      }
+    }
+    return true;
+  });
+
+  prizeTimer++;
+  if (prizeTimer >= 480 && prizes.length < 4) {
+    prizeTimer = 0;
+    spawnPrize();
+  }
+  prizes = prizes.filter(p => {
+    for (const t of tanks) {
+      if (t.hp <= 0) continue;
+      if (Math.hypot(t.x - p.x, t.y - p.y) < 0.9) {
+        if (p.type === 'health') t.hp = Math.min(t.maxhp, t.hp + 25);
+        else t.wallBullets += 3;
+        playPickup();
+        return false;
+      }
+    }
+    return true;
+  });
+}
+
+function drawTank(t) {
+  if (t.hp <= 0) return;
+  const x = t.x * CELL, y = t.y * CELL;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(t.angle);
+
+  ctx.fillStyle = t.color + '33';
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 12, 12, 0, 0, Math.PI*2);
+  ctx.fill();
+
+  ctx.fillStyle = t.dark;
+  ctx.beginPath(); ctx.roundRect(-9, -6, 4, 12, 2); ctx.fill();
+  ctx.beginPath(); ctx.roundRect( 5, -6, 4, 12, 2); ctx.fill();
+
+  ctx.fillStyle = t.color;
+  ctx.beginPath(); ctx.roundRect(-8, -7, 16, 14, 3); ctx.fill();
+
+  ctx.fillStyle = t.dark;
+  ctx.beginPath(); ctx.roundRect(-5, -4, 10, 8, 2); ctx.fill();
+
+  ctx.fillStyle = '#aaa';
+  ctx.fillRect(-1.5, -14, 3, 11);
+  ctx.fillStyle = '#888';
+  ctx.fillRect(-2.5, -14, 5, 4);
+
+  ctx.restore();
+
+  const f = t.hp / t.maxhp;
+  const barColor = f > 0.5 ? '#4ade80' : f > 0.25 ? '#fbbf24' : '#f87171';
+  ctx.fillStyle = '#222';
+  ctx.fillRect(x - 13, y - 20, 26, 5);
+  ctx.fillStyle = barColor;
+  ctx.fillRect(x - 13, y - 20, 26 * f, 5);
+  ctx.strokeStyle = '#444';
+  ctx.lineWidth = 0.5;
+  ctx.strokeRect(x - 13, y - 20, 26, 5);
+
+  if (t.wallBullets > 0) {
+    ctx.save();
+    ctx.fillStyle = '#fb923c';
+    ctx.font = 'bold 8px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('●'.repeat(t.wallBullets), x, y + 27);
+    ctx.restore();
+  }
+}
+
+function hasLOS(ax, ay, bx, by) {
+  const dx = bx - ax, dy = by - ay;
+  const steps = Math.ceil(Math.hypot(dx, dy) * 2.5);
+  for (let i = 1; i < steps; i++) {
+    const f = i / steps;
+    if (wallAt(Math.floor(ax + dx * f), Math.floor(ay + dy * f))) return false;
+  }
+  return true;
+}
+
+function updateAI(t) {
+  if (t.hp <= 0) return;
+  if (t.reload > 0) t.reload--;
+
+  const enemies = tanks.filter(e => e.hp > 0 && !sameTeam(e.id, t.id));
+  if (!enemies.length) return;
+
+  // Предпочитаем видимых врагов, иначе идём к ближайшему
+  const visible = enemies.filter(e => hasLOS(t.x, t.y, e.x, e.y));
+  const pool = visible.length ? visible : enemies;
+  const target = pool.reduce((a, b) =>
+    Math.hypot(a.x - t.x, a.y - t.y) <= Math.hypot(b.x - t.x, b.y - t.y) ? a : b
+  );
+  const canSee = visible.includes(target);
+
+  const dx = target.x - t.x, dy = target.y - t.y;
+  const dist = Math.hypot(dx, dy);
+
+  const d = DIFF[aiDifficulty];
+
+  // Прицел с медленно меняющейся ошибкой (период ~2.5 сек, уникальный для каждого танка)
+  const aimErr = canSee ? Math.sin(Date.now() / 1300 + t.id * 2.7) * d.aimSpread : 0;
+  const targetAngle = Math.atan2(dx, -dy) + aimErr;
+  let diff = ((targetAngle - t.angle) + 3 * Math.PI) % (2 * Math.PI) - Math.PI;
+
+  if (Math.abs(diff) > 0.05) t.angle += Math.sign(diff) * ROT * d.rotMult;
+
+  // Движение + обнаружение застревания
+  const px = t.x, py = t.y;
+  if (dist > 5) {
+    tryMove(t, Math.sin(t.angle) * SPEED * d.speedMult, -Math.cos(t.angle) * SPEED * d.speedMult);
+  } else if (dist < 3 && canSee) {
+    tryMove(t, -Math.sin(t.angle) * SPEED * d.speedMult, Math.cos(t.angle) * SPEED * d.speedMult);
+  }
+
+  const stuck = (t.x === px && t.y === py && dist > 3);
+  t.stuckTimer = stuck ? (t.stuckTimer || 0) + 1 : 0;
+  if (t.stuckTimer > 12) {
+    t.angle += ROT * 2.8 * (Math.sin(t.id * 1.3 + t.stuckTimer * 0.15) > 0 ? 1 : -1);
+    if (t.stuckTimer > 55) t.stuckTimer = 0;
+  }
+
+  // Стреляем только при прямой видимости и достаточной точности
+  if (canSee && Math.abs(diff) < d.shootThresh && t.reload === 0) shoot(t);
+}
+
+function spawnPrize() {
+  for (let attempt = 0; attempt < 60; attempt++) {
+    const c = 2 + Math.floor(Math.random() * (COLS - 4));
+    const r = 2 + Math.floor(Math.random() * (ROWS - 4));
+    if (wallAt(c, r)) continue;
+    const px = c + 0.5, py = r + 0.5;
+    if (tanks.some(t => Math.hypot(px - t.x, py - t.y) < 4)) continue;
+    if (prizes.some(p => Math.hypot(px - p.x, py - p.y) < 3)) continue;
+    prizes.push({ x: px, y: py, type: Math.random() < 0.5 ? 'health' : 'wallbust', pulse: 0 });
+    return;
+  }
+}
+
+function drawPrizes() {
+  const t = Date.now() / 600;
+  prizes.forEach(p => {
+    const x = p.x * CELL, y = p.y * CELL;
+    const scale = 1 + 0.12 * Math.sin(t + p.x);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
+    if (p.type === 'health') {
+      ctx.shadowColor = '#4ade80'; ctx.shadowBlur = 14;
+      ctx.fillStyle = '#166534';
+      ctx.beginPath(); ctx.arc(0, 0, 8, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle = '#4ade80';
+      ctx.beginPath(); ctx.arc(0, 0, 6, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle = '#166534';
+      ctx.fillRect(-3.5, -1.2, 7, 2.4);
+      ctx.fillRect(-1.2, -3.5, 2.4, 7);
+    } else {
+      ctx.shadowColor = '#fb923c'; ctx.shadowBlur = 14;
+      ctx.fillStyle = '#9a3412';
+      ctx.beginPath(); ctx.arc(0, 0, 8, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle = '#fb923c';
+      ctx.beginPath(); ctx.arc(0, 0, 6, 0, Math.PI*2); ctx.fill();
+      // bullet icon
+      ctx.fillStyle = '#9a3412';
+      ctx.fillRect(-1.5, -5, 3, 7);
+      ctx.beginPath(); ctx.arc(0, -5, 1.5, Math.PI, 0); ctx.fill();
+    }
+    ctx.restore();
+  });
+}
+
+function drawExplosion(t) {
+  if (t.hp > 0) return;
+  // Explosion fades out over first 2 sec
+  if (t.spawnTimer > 480) {
+    const x = t.x * CELL, y = t.y * CELL;
+    ctx.save();
+    ctx.globalAlpha = (t.spawnTimer - 480) / 120;
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      ctx.fillStyle = i % 2 === 0 ? '#f97316' : '#fbbf24';
+      ctx.beginPath();
+      ctx.arc(x + Math.cos(a)*10, y + Math.sin(a)*10, 3, 0, Math.PI*2);
+      ctx.fill();
+    }
+    ctx.fillStyle = '#f97316';
+    ctx.beginPath(); ctx.arc(x, y, 8, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#fbbf24';
+    ctx.beginPath(); ctx.arc(x, y, 4, 0, Math.PI*2); ctx.fill();
+    ctx.restore();
+  }
+  // Respawn countdown at starting position
+  if (t.spawnTimer > 0) {
+    const sx = t.startX * CELL, sy = t.startY * CELL;
+    const secs = Math.ceil(t.spawnTimer / 60);
+    const pulse = 0.85 + 0.15 * Math.sin(Date.now() / 200);
+    ctx.save();
+    ctx.globalAlpha = 0.7;
+    ctx.fillStyle = t.color;
+    ctx.beginPath(); ctx.arc(sx, sy, 13 * pulse, 0, Math.PI*2); ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = t.color;
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([3, 3]);
+    ctx.beginPath(); ctx.arc(sx, sy, 16, 0, Math.PI*2); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#000';
+    ctx.font = 'bold 11px monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(secs, sx, sy);
+    ctx.restore();
+  }
+}
+
+function render() {
+  ctx.fillStyle = '#111';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  ctx.save();
+  ctx.translate(-camera.x, -camera.y);
+
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      const x = c * CELL, y = r * CELL;
+      if (wallAt(c, r)) {
+        ctx.fillStyle = '#2a2a2a';
+        ctx.fillRect(x, y, CELL, CELL);
+        ctx.fillStyle = '#333';
+        ctx.fillRect(x+1, y+1, CELL-2, CELL-2);
+        ctx.fillStyle = '#3a3a3a';
+        ctx.fillRect(x+3, y+3, CELL-6, CELL-6);
+      } else {
+        ctx.strokeStyle = 'rgba(255,255,255,0.03)';
+        ctx.lineWidth = 0.5;
+        ctx.strokeRect(x+0.5, y+0.5, CELL, CELL);
+      }
+    }
+  }
+
+  bullets.forEach(b => {
+    ctx.save();
+    ctx.shadowColor = b.color;
+    ctx.shadowBlur = 8;
+    ctx.fillStyle = '#fff';
+    ctx.beginPath();
+    ctx.arc(b.x * CELL, b.y * CELL, 3.5, 0, Math.PI*2);
+    ctx.fill();
+    ctx.fillStyle = b.color;
+    ctx.beginPath();
+    ctx.arc(b.x * CELL, b.y * CELL, 2, 0, Math.PI*2);
+    ctx.fill();
+    ctx.restore();
+  });
+
+  drawPrizes();
+
+  tanks.forEach(t => {
+    drawTank(t);
+    drawExplosion(t);
+  });
+
+  ctx.restore();
+}
+
+function updateHUD() {
+  if (gameMode === '1v1') {
+    const [t1, t2] = tanks;
+    document.getElementById('label1').textContent = '▣ Синий';
+    document.getElementById('label2').textContent = '▣ Красный';
+    document.getElementById('hp1').style.width = Math.max(0, t1.hp) + '%';
+    document.getElementById('hp1-val').textContent = Math.max(0, t1.hp) + ' HP';
+    document.getElementById('hp2').style.width = Math.max(0, t2.hp) + '%';
+    document.getElementById('hp2-val').textContent = Math.max(0, t2.hp) + ' HP';
+  } else {
+    const hpA = teams[0].reduce((s, id) => s + Math.max(0, tanks[id].hp), 0);
+    const hpB = teams[1].reduce((s, id) => s + Math.max(0, tanks[id].hp), 0);
+    const maxHP = 200;
+    document.getElementById('label1').textContent = '▣ Команда А';
+    document.getElementById('label2').textContent = '▣ Команда Б';
+    document.getElementById('hp1').style.width = (hpA / maxHP * 100) + '%';
+    document.getElementById('hp1-val').textContent = hpA + ' HP';
+    document.getElementById('hp2').style.width = (hpB / maxHP * 100) + '%';
+    document.getElementById('hp2-val').textContent = hpB + ' HP';
+  }
+  document.getElementById('score1').textContent = score[0];
+  document.getElementById('score2').textContent = score[1];
+}
+
+function checkWin() {
+  if (score[0] < 10 && score[1] < 10) return;
+  running = false;
+  stopMusic();
+  render();
+  updateHUD();
+  const winner = score[0] >= 10
+    ? (gameMode === '2v2' ? '🔵 КОМАНДА А ПОБЕДИЛА' : '🔵 СИНИЙ ПОБЕЖДАЕТ')
+    : (gameMode === '2v2' ? '🔴 КОМАНДА Б ПОБЕДИЛА' : '🔴 КРАСНЫЙ ПОБЕЖДАЕТ');
+  document.getElementById('overlay-title').textContent = winner;
+  document.getElementById('overlay-sub').textContent = 'Нажми, чтобы сыграть снова';
+  document.getElementById('start-btn').textContent = '↻ СНОВА';
+  overlay.style.display = 'flex';
+}
+
+function loop() {
+  if (!running) return;
+  update();
+  updateCamera();
+  render();
+  updateHUD();
+  checkWin();
+  raf = requestAnimationFrame(loop);
+}
+
+function setMode(m) {
+  gameMode = m;
+  document.getElementById('mode-1v1').classList.toggle('active', m === '1v1');
+  document.getElementById('mode-2v2').classList.toggle('active', m === '2v2');
+  document.getElementById('overlay-sub').textContent = m === '1v1'
+    ? 'Два игрока на одной клавиатуре'
+    : 'Вы (WASD+Q / ↑↓←→+/) против двух ботов';
+  document.getElementById('diff-section').style.display = m === '2v2' ? 'flex' : 'none';
+  score = [0, 0];
+}
+
+function setDiff(d) {
+  aiDifficulty = d;
+  ['easy','normal','hard'].forEach(id =>
+    document.getElementById('diff-' + id).classList.toggle('active', id === d)
+  );
+}
+document.getElementById('diff-easy').addEventListener('click', () => setDiff('easy'));
+document.getElementById('diff-normal').addEventListener('click', () => setDiff('normal'));
+document.getElementById('diff-hard').addEventListener('click', () => setDiff('hard'));
+
+document.getElementById('mode-1v1').addEventListener('click', () => setMode('1v1'));
+document.getElementById('mode-2v2').addEventListener('click', () => setMode('2v2'));
+
+document.getElementById('start-btn').addEventListener('click', () => {
+  reset();
+  overlay.style.display = 'none';
+  running = true;
+  initAudio();
+  startMusic();
+  loop();
+});
+
+document.addEventListener('keydown', e => {
+  keys[e.code] = true;
+  if (e.code === 'KeyQ' && running) shoot(tanks[0]);
+  if (e.code === 'Slash' && running) shoot(tanks[1]);
+  if (e.code === 'Minus') setVolume(-0.1);
+  if (e.code === 'Equal' || e.code === 'NumpadAdd') setVolume(+0.1);
+  if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Slash'].includes(e.code)) e.preventDefault();
+});
+document.addEventListener('keyup', e => { keys[e.code] = false; });
+
+reset();
+render();
+</script>
+</body>
+</html>
