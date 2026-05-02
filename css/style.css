@@ -109,6 +109,25 @@ h1 {
   color: #555;
 }
 .score-num { font-size: 22px; font-weight: 700; }
+#stats-panel {
+  gap: 32px;
+  margin-top: 10px;
+  font-size: 11px;
+  letter-spacing: 1px;
+  color: #888;
+}
+.stats-player {
+  display: flex;
+  gap: 20px;
+  align-items: center;
+  background: #1a1a1a;
+  border: 1px solid #333;
+  border-radius: 6px;
+  padding: 6px 14px;
+}
+.stats-name { font-weight: 700; font-size: 12px; letter-spacing: 2px; margin-right: 4px; }
+.stats-player b { color: #f5c518; }
+
 #audio-ctrl {
   display: flex;
   align-items: center;

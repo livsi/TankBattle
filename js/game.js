@@ -33,15 +33,15 @@ function update() {
     const right = gameMode === '1vbot' ? keys['ArrowRight'] : keys['KeyD'];
     const fwd   = gameMode === '1vbot' ? keys['ArrowUp']    : keys['KeyW'];
     const back  = gameMode === '1vbot' ? keys['ArrowDown']  : keys['KeyS'];
-    if (left)  t1.angle -= ROT;
-    if (right) t1.angle += ROT;
+    if (left)  t1.angle -= ROT_HUMAN;
+    if (right) t1.angle += ROT_HUMAN;
     if (fwd)   tryMove(t1,  Math.sin(t1.angle)*SPEED, -Math.cos(t1.angle)*SPEED);
     if (back)  tryMove(t1, -Math.sin(t1.angle)*SPEED,  Math.cos(t1.angle)*SPEED);
     if (t1.reload > 0) t1.reload--;
   }
   if (t2.hp > 0 && gameMode !== '1vbot') {
-    if (keys['ArrowLeft'])  t2.angle -= ROT;
-    if (keys['ArrowRight']) t2.angle += ROT;
+    if (keys['ArrowLeft'])  t2.angle -= ROT_HUMAN;
+    if (keys['ArrowRight']) t2.angle += ROT_HUMAN;
     if (keys['ArrowUp'])   tryMove(t2,  Math.sin(t2.angle)*SPEED, -Math.cos(t2.angle)*SPEED);
     if (keys['ArrowDown']) tryMove(t2, -Math.sin(t2.angle)*SPEED,  Math.cos(t2.angle)*SPEED);
     if (t2.reload > 0) t2.reload--;
@@ -56,6 +56,7 @@ function update() {
         t.hp = t.maxhp;
         t.x = t.startX; t.y = t.startY; t.angle = t.startAngle;
         t.reload = 0;
+        t.ammo = AMMO_DEFAULT;
       }
     }
   }
@@ -75,16 +76,23 @@ function update() {
       return false;
     }
     for (const t of tanks) {
-      if (sameTeam(t.id, b.owner) || t.hp <= 0) continue;
+      if (sameTeam(t.id, b.owner.id) || t.hp <= 0) continue;
       if (Math.hypot(b.x - t.x, b.y - t.y) < 0.65) {
+        const actualDmg = Math.min(t.hp, DMG);
+        b.owner.damageDealt += actualDmg;
         t.hp = Math.max(0, t.hp - DMG);
         playHit();
         if (t.hp <= 0 && t.spawnTimer === 0) {
           t.spawnTimer = SPAWN_TIMER;
           t.wallBullets = 0;
+          t.ammo = 0;
+          t.deaths++;
           const killedTeam = teams.findIndex(tm => tm.includes(t.id));
-          const shooterTeam = teams.findIndex(tm => tm.includes(b.owner));
-          if (killedTeam !== shooterTeam) score[shooterTeam]++;
+          const shooterTeam = teams.findIndex(tm => tm.includes(b.owner.id));
+          if (killedTeam !== shooterTeam) {
+            score[shooterTeam]++;
+            b.owner.kills++;
+          }
         }
         return false;
       }
@@ -102,7 +110,8 @@ function update() {
       if (t.hp <= 0) continue;
       if (Math.hypot(t.x - p.x, t.y - p.y) < 0.9) {
         if (p.type === 'health') t.hp = Math.min(t.maxhp, t.hp + 25);
-        else t.wallBullets += 3;
+        else if (p.type === 'wallbust') t.wallBullets += WALLBUST_CRATE_AMMO;
+        else t.ammo = Math.min(AMMO_MAX, t.ammo + AMMO_CRATE_AMOUNT);
         playPickup();
         return false;
       }
@@ -156,6 +165,21 @@ function updateHUD() {
   }
   document.getElementById('score1').textContent = score[0];
   document.getElementById('score2').textContent = score[1];
+
+  const statsPanel = document.getElementById('stats-panel');
+  if (gameMode === '2v2') {
+    statsPanel.style.display = 'flex';
+    const human = tanks.filter(t => t.isHuman);
+    human.forEach((t, i) => {
+      const el = document.getElementById('stats-p' + (i + 1));
+      if (!el) return;
+      el.querySelector('.stat-dmg').textContent = t.damageDealt;
+      el.querySelector('.stat-deaths').textContent = t.deaths;
+      el.querySelector('.stat-kills').textContent = t.kills;
+    });
+  } else {
+    statsPanel.style.display = 'none';
+  }
 }
 
 function checkWin() {

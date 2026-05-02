@@ -44,14 +44,16 @@ function drawTank(t) {
   ctx.lineWidth = 0.5;
   ctx.strokeRect(x - 13, y - 20, 26, 5);
 
+  ctx.save();
+  ctx.font = 'bold 8px monospace';
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#facc15';
+  ctx.fillText('⬡' + t.ammo, x, y + 27);
   if (t.wallBullets > 0) {
-    ctx.save();
     ctx.fillStyle = '#fb923c';
-    ctx.font = 'bold 8px monospace';
-    ctx.textAlign = 'center';
-    ctx.fillText('●'.repeat(t.wallBullets), x, y + 27);
-    ctx.restore();
+    ctx.fillText('●'.repeat(Math.min(t.wallBullets, 10)), x, y + 36);
   }
+  ctx.restore();
 }
 
 function drawExplosion(t) {
